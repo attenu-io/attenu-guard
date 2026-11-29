@@ -1084,7 +1084,7 @@ passes, 5 failures, and 10 declared gaps.
 
 A third implementation, "visado", in Rust under the Apache License 2.0,
 shares no code with the reference implementations. As its author reports it,
-at [VISADO-REF], it runs steps 1 to 8 of {{verify}}, including holder binding
+at release 0.4.0, it runs steps 1 to 8 of {{verify}}, including holder binding
 with DPoP and status lists in JWT format, and scores the thirty-six vectors
 the -03 published, 36 of 36 with the expected outcome of {{outcomes}}. Its
 interoperability harness, run by the author of this document against
@@ -1156,7 +1156,9 @@ standing is established ({{without-request}}); and, by mail on 20 November
 bound the tree, which led to the sentences added to {{constraints}} and to
 step 8 of {{verify}}.
 
-[MIKHAIL-ACK]
+Mikhail Sergeev: by mail on 12 November 2026, the three test vectors at the
+upper bound of step 5 and the per-vector list of verification steps
+({{vectors}}).
 
 Cliff Singletary: the row of {{table-conclusions}} stating that neither the
 chain nor the request establishes that the Principal still holds the
