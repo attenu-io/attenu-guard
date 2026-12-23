@@ -1,0 +1,25 @@
+name: haystack-latest
+# The Haystack adapter tests against the newest haystack-ai release, every day. Unlike the weekly
+# integrations-latest job in ci.yml, this one FAILS when a release breaks the adapter.
+permissions: read-all
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/haystack-latest.yml
+      - src/attenu_guard/adapters/haystack.py
+      - tests/integrations/test_haystack*.py
+jobs:
+  haystack-latest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with: { python-version: "3.12" }
+      - run: |
+          python -m pip install -q --require-hashes -r .github/workflows/requirements-pip.txt
+          pip install -q -e . pytest haystack-ai
+          pip show haystack-ai | sed -n 2p
+          python -m pytest -q tests/integrations/test_haystack*.py
