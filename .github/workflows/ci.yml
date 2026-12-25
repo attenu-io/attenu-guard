@@ -361,7 +361,7 @@ jobs:
           - { fw: llama_index,     pkgs: "llama-index-core" }
           - { fw: semantic_kernel, pkgs: "semantic-kernel" }
           - { fw: agno,            pkgs: "agno" }
-          - { fw: haystack,        pkgs: "haystack-ai" }
+          # haystack runs daily, and fails: .github/workflows/haystack-latest.yml
           - { fw: camel,           pkgs: "camel-ai" }
           - { fw: langflow,        pkgs: "lfx" }
           - { fw: mcp,             pkgs: "mcp" }
