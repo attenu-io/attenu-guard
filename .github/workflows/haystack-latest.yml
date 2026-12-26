@@ -4,7 +4,8 @@ name: haystack-latest
 permissions: read-all
 on:
   schedule:
-    - cron: '0 4 * * *'
+    # Off the hour: GitHub delays or drops scheduled runs that start at minute 0.
+    - cron: '23 4 * * *'
   workflow_dispatch:
   pull_request:
     paths:
