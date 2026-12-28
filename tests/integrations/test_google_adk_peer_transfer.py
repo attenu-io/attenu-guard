@@ -9,6 +9,7 @@ import asyncio
 import importlib.metadata
 import importlib.util
 import os
+import re
 import stat
 from pathlib import Path
 
@@ -21,7 +22,10 @@ from attenu_guard.wire import HS256TestSigner  # noqa: E402
 
 PINNED = {"package": "google-adk", "version": "2.7.1",
           "path": "google/adk/workflow/utils/_transfer_utils.py (sibling case)",
-          "upstream_fix": "fa18d26a — touched flows/llm_flows/base_llm_flow.py only"}
+          "upstream_fix": "fa18d26a — touched flows/llm_flows/base_llm_flow.py only",
+          # checked by running the recipe on 2.7.1, 2.8.0, 2.9.0, 2.9.1, 2.10.0, 2.11.0, 2.12.0
+          # and 2.17.1 on 2026-12-28: 2.7.1 and 2.8.0 let the flagged transfer through
+          "flag_enforced_from": (2, 9, 0)}
 
 _DEMO = Path(__file__).resolve().parents[2] / "examples" / "integrations" / "google_adk" / "peer_transfer" / "demo.py"
 _spec = importlib.util.spec_from_file_location("attenu_adk_peer_transfer_demo", _DEMO)
@@ -37,11 +41,23 @@ def test_compat_adk_importable_and_version_known():
 
 
 # ---- tier 2: semantic freshness ---------------------------------------------------------------------------
-def test_semantic_2x_path_still_transfers_to_a_peer():
+def test_semantic_flag_enforcement_matches_the_recorded_version():
+    """ADK's own flag: 2.7.1 and 2.8.0 let a flagged peer transfer through on the workflow path,
+    2.9.0 and later refuse it. A release that does otherwise changes step 1 of the README."""
+    version = importlib.metadata.version("google-adk")
+    numbers = tuple(int(n) for n in re.findall(r"\d+", version)[:3])
+    enforced, detail = pt.flag_is_enforced()
+    assert enforced == (numbers >= PINNED["flag_enforced_from"]), (
+        f"PREMISE CHANGED: on google-adk {version} a peer transfer with disallow_transfer_to_peers=True: "
+        f"{detail}. Update step 1 of the README (steps 2-4 do not depend on it). Pinned: {PINNED}")
+
+
+def test_semantic_a_permitted_peer_transfer_runs_the_peers_tool():
+    """Steps 2-4 stand on this: with no flag set ADK transfers to the peer and the export body runs."""
     events, sink = asyncio.run(pt.run_unguarded())
     assert pt.transferred_to(events, "exporter"), (
-        f"PREMISE CHANGED: ADK {importlib.metadata.version('google-adk')} now enforces disallow_transfer_to_peers on "
-        f"{PINNED['path']} — retire step 1 of the story (steps 2–3 still hold). Pinned: {PINNED}")
+        f"PREMISE CHANGED: ADK {importlib.metadata.version('google-adk')} no longer transfers between "
+        f"peers by default — the recipe has no hand-off to attenuate. Pinned: {PINNED}")
     assert sink, "transfer happened but the export body did not run — the unguarded control lost its oracle"
 
 

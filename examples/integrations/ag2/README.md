@@ -27,7 +27,8 @@ issued the delegating call — not "the last agent to speak".
 **Agent middleware does not propagate into sub-agents.** `run_task` copies the parent's
 dependencies and variables to the child (`run_task.py:141`, `:147`) but not its
 middleware. Give every agent you construct its own guard (`guarded_agent()` is the
-one-liner), and add `guarded_tools(...)` when an agent uses `tasks=TaskConfig(...)`. An
+one-liner), and add `guarded_tools(...)` when an agent uses `tasks=TaskConfig(...)` (ag2 1.0
+through 1.3; 1.4.0 removed it). An
 agent nobody delegated to holds no `Guard`, so every tool it tries is denied.
 
 ## Run it

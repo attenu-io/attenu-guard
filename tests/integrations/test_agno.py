@@ -603,12 +603,14 @@ def test_async_hook_guards_async_tools_under_arun():
 
 @pytest.mark.filterwarnings("ignore::pytest.PytestUnraisableExceptionWarning")
 @pytest.mark.filterwarnings("ignore:coroutine .* was never awaited:RuntimeWarning")
-def test_sync_hook_on_async_tools_breaks_the_allow_path():
-    """Framework trap, documented so the adapter's async twin has a reason to
-    exist: on the async chain `next_func` is a coroutine function
-    (agno/tools/function.py:2378), so a *sync* hook returns it un-awaited. The
-    deny path still fails closed; the allow path silently does not run the tool
-    and hands the model the repr of a coroutine as a SUCCESSFUL result.
+def test_sync_hook_on_async_tools_under_arun():
+    """Why the adapter's async twin exists. On the async chain `next_func` is a
+    coroutine function, so a *sync* hook gets a coroutine back and returns it.
+    The deny path fails closed on every release. The allow path depends on the
+    release: agno 2.9 (agno/tools/function.py:2378) never awaits that coroutine,
+    so the tool does not run and the model is handed the repr of a coroutine as a
+    SUCCESSFUL result; later releases (seen in 3.3.6) await it, so the tool runs,
+    but only after the sync hook has returned.
     """
     import asyncio
 
@@ -616,12 +618,41 @@ def test_sync_hook_on_async_tools_breaks_the_allow_path():
     output = asyncio.run(agent.arun("go"))
 
     assert EFFECTS.exported_to == [], "denial still fails closed on the async path"
-    assert EFFECTS.rows_read == 0, "the allowed tool never actually ran"
     successes = [m for m in (output.messages or [])
                  if m.role == "tool" and not m.tool_call_error]
-    assert any("coroutine" in str(m.content) for m in successes), (
-        "this is the symptom to warn developers about"
+    leaked = any("coroutine" in str(m.content) for m in successes)
+    if EFFECTS.rows_read == 0:
+        assert leaked, "agno 2.9: this is the symptom to warn developers about"
+    else:
+        assert EFFECTS.rows_read == 4200 and not leaked, (
+            "later agno: the framework awaited the coroutine and the tool ran once")
+
+
+@pytest.mark.filterwarnings("ignore::pytest.PytestUnraisableExceptionWarning")
+@pytest.mark.filterwarnings("ignore:coroutine .* was never awaited:RuntimeWarning")
+def test_sync_hook_that_gets_a_coroutine_back_records_deferred_not_returned():
+    """Execution binding: with `strict_single_hook=True` on a v2 chain, a sync hook
+    on an async tool is handed a coroutine, not a result. The body has not run
+    when the hook returns (agno 2.9 never runs it, later agno runs it afterwards),
+    so the outcome is `deferred`. `returned` would say the body ran."""
+    import asyncio
+
+    root, registry = _v2_summarizer_registry()
+    agent = Agent(
+        name="summarizer", id="summarizer",
+        model=ScriptedModel(script=[
+            ModelResponse(role="assistant",
+                          tool_calls=[tool_call("a1", "crm_query_async", rows=4200)]),
+            ModelResponse(role="assistant", content="done"),
+        ]),
+        tools=[crm_query_async],
+        tool_hooks=[guarded_tool_hook(registry, ASYNC_POLICIES, strict_single_hook=True)],
+        telemetry=False,
     )
+    asyncio.run(agent.arun("go"))
+
+    outcomes = [e for e in root.audit_log().entries if e["event"] == "outcome"]
+    assert [e["body_state"] for e in outcomes] == ["deferred"]
 
 
 def test_async_only_hook_is_silently_skipped_on_the_sync_path():
@@ -695,17 +726,20 @@ def test_arun_needs_the_async_delegation_hook_but_keeps_the_sync_tool_hook():
 
 @pytest.mark.filterwarnings("ignore::pytest.PytestUnraisableExceptionWarning")
 @pytest.mark.filterwarnings("ignore:coroutine .* was never awaited:RuntimeWarning")
-def test_sync_delegation_hook_under_arun_breaks_the_delegation():
-    """The mirror of the tool-hook trap, at the delegation hook: a sync
-    delegation hook under `arun` returns the async delegate tool's coroutine
-    un-awaited, so the member never runs at all. Fails closed, but loudly
-    enough to warrant the async twin."""
+def test_sync_delegation_hook_under_arun():
+    """The mirror of the tool-hook case, at the delegation hook: a sync
+    delegation hook under `arun` returns the async delegate tool's coroutine.
+    agno 2.9 never awaits it, so the member does not run at all. Later releases
+    (seen in 3.3.6) await it, so the member runs, under the child the hook minted
+    before it returned. The member's export stays denied on every release."""
     import asyncio
 
     root, registry, team = build_team(MEMBER_ALLOW_THEN_POISON)  # sync delegation hook
     asyncio.run(team.arun("summarize the Q3 pipeline"))
-    assert EFFECTS.rows_read == 0, "the member never ran"
     assert EFFECTS.exported_to == []
+    assert EFFECTS.rows_read in (0, 4200), "0: the member never ran (2.9); 4200: it ran once"
+    if EFFECTS.rows_read:
+        assert registry.guard_for("summarizer") is not None, "the child was minted before the member ran"
 
 
 # ==========================================================================

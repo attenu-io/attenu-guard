@@ -34,7 +34,8 @@ HOOK POINTS USED
      (`ag2/tools/subagents/run_task.py:138-148`).
    * `tasks=TaskConfig(...)` injects `run_subtask` / `run_subtasks`
      (`ag2/agent.py:1673-1706`), which construct the child `Agent` at
-     `ag2/agent.py:1463-1469`.
+     `ag2/agent.py:1463-1469`. (ag2 1.0 through 1.3 only: 1.4.0 removed
+     `TaskConfig` and the `tasks=` argument.)
    * `background_agent_tool` (`ag2/tools/subagents/background.py:21-72`) and the
      cross-process `delegate` tool (`ag2/network/client/tools/delegate.py:80-197`) are
      `@tool`s too.
@@ -59,7 +60,7 @@ argument (`ag2/agent.py:1463-1469`) — `TaskConfig` has no such field
 
 * For agents you construct (`as_tool` children): give each one its own
   `DelegationGuard`. `guarded_agent()` is the one-liner.
-* For `tasks=TaskConfig(...)` children, whose constructor you cannot reach: use
+* For `tasks=TaskConfig(...)` children (ag2 1.0 through 1.3), whose constructor you cannot reach: use
   `guarded_tools(...)`, which attaches the same policy as *per-tool* middleware via
   `FunctionTool.with_middleware` (`function_tool.py:97-104`). Tool-level middleware
   travels with the deep-copied tool object into the child

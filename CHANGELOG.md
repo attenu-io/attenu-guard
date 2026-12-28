@@ -6,6 +6,14 @@ Versions follow semantic versioning.
 
 ## [Unreleased]
 
+### Fixed
+- **`adapters.agno`: a sync hook that is handed a coroutine records `deferred`, not `returned`.** With `strict_single_hook=True` on a v2 chain, `guarded_tool_hook` on an `async def` tool gets the tool's coroutine back and the body has not run when the hook returns (agno 2.9 never runs it; later agno, seen in 3.3.6, awaits it afterwards). The outcome record said `returned`. Use `aguarded_tool_hook` for async tools, as before.
+
+### Changed
+- **Google ADK recipe (`examples/integrations/google_adk/peer_transfer/`) no longer depends on ADK ignoring `disallow_transfer_to_peers`.** google-adk 2.7.1 and 2.8.0 let a flagged peer transfer through on the default workflow path; 2.9.0 and later refuse it (run on 2.7.1, 2.8.0, 2.9.0, 2.9.1, 2.10.0, 2.11.0, 2.12.0 and 2.17.1 on 2026-12-28). The demo prints what the installed release does with the flag, then shows the part that holds on every release: a transfer ADK permits hands the receiving agent its full tool list, and the plugin narrows it. Exit code 3 is gone. `docs/INTEGRATIONS.md`, `docs/SUB-AGENT-PERMISSIONS.md`, the adapter docstrings and the example README say the same.
+- **`docs/STANDARDS-ALIGNMENT.md` rewritten against the `-04`.** It now lists what the draft reuses, what it adds and what the libraries implement. The old page described a CWT/COSE binding, an mTLS option and a WIT/WPT substrate that the `-04` does not have, and carried planning notes from August 2026. `README.md` and `scenarios/README.md` point at the `-04` source.
+- **Tests follow eight frameworks' latest releases** (weekly `integrations-latest` job): a2a-sdk 1.4.1 (interceptor loop moved to `_call_through_interceptors`), omnigent 0.27.0 (`PolicyResult.deciding_policy_workspace_id`), pydantic-ai 2.84.0 (`wrap_tool_execute` now wraps sibling before-hooks; a sibling's raise is recorded as the call's outcome), agno 3.3.6 (awaits a sync hook's coroutine), ag2 1.4 (`tasks=TaskConfig(...)` removed; its two tests skip there), google-adk 2.17.1 (above). The job installs `protobuf` with semantic-kernel and `mcp<2` with camel-ai, as the package extras do.
+
 ## [0.23.0] - 2026-11-25
 
 ### Changed

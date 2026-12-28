@@ -33,10 +33,11 @@ WHO IS THE PARENT?
 The guard chain mirrors the *runtime* flow of control, not the static
 `sub_agents` tree: the parent of a newly-seen agent is whichever agent was last
 active when control reached it. That is strictly stricter than using
-`agent.parent_agent`, and it is what neutralises ADK's unenforced
-`disallow_transfer_to_peers` (see README): an agent reached by a peer transfer
-inherits from the *peer*, so a narrow sibling can never hand off into a wider
-one.
+`agent.parent_agent`, and it is what bounds a peer transfer (see README;
+ADK's own `disallow_transfer_to_peers` decides who may transfer, and is
+enforced on the default path only from google-adk 2.9.0): an agent reached by
+a peer transfer inherits from the *peer*, so a narrow sibling can never hand
+off into a wider one.
 
 DENIAL SHAPE
 ------------
@@ -361,9 +362,10 @@ class DelegationGuardPlugin(BasePlugin):
         delegation_scope: if set, a transfer / AgentTool call is itself checked
                           as `f"{delegation_scope}.{target_agent}"` against the
                           *delegating* agent's authority. This is the
-                          code-enforced hand-off gate ADK does not have (its
-                          `disallow_transfer_to_peers` is prompt-only on the
-                          2.7.1 default path). Leave `None` to allow any
+                          hand-off gate checked against authority (ADK's
+                          `disallow_transfer_to_peers` is a per-agent flag,
+                          prompt-only on the 2.7.1 and 2.8.0 default path and
+                          enforced from 2.9.0). Leave `None` to allow any
                           hand-off and rely on attenuation alone.
         raise_on_deny:    raise `AuthorityDenied` instead of returning a denial
                           dict to the model.

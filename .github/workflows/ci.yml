@@ -359,10 +359,10 @@ jobs:
           - { fw: smolagents,      pkgs: "smolagents" }
           - { fw: strands,         pkgs: "strands-agents" }
           - { fw: llama_index,     pkgs: "llama-index-core" }
-          - { fw: semantic_kernel, pkgs: "semantic-kernel" }
+          - { fw: semantic_kernel, pkgs: "semantic-kernel protobuf" }   # same as the package extra: semantic-kernel imports google.protobuf without declaring it
           - { fw: agno,            pkgs: "agno" }
           # haystack runs daily, and fails: .github/workflows/haystack-latest.yml
-          - { fw: camel,           pkgs: "camel-ai" }
+          - { fw: camel,           pkgs: "camel-ai 'mcp<2'" }   # same as the package extra: camel-ai imports mcp.server.FastMCP, gone in mcp 2.x
           - { fw: langflow,        pkgs: "lfx" }
           - { fw: mcp,             pkgs: "mcp" }
           - { fw: a2a,             pkgs: "a2a-sdk" }

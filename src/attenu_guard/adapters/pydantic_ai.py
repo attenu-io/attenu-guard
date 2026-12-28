@@ -38,7 +38,12 @@ HOOK POINTS USED
    `pydantic_ai/tool_manager.py:464`, where `do_execute` is the only path to
    `toolset.call_tool` (`pydantic_ai/tool_manager.py:1009`). Raising from
    `wrap_tool_execute` (or simply never calling `handler`) therefore provably
-   prevents the tool body from running: ENFORCEMENT is exact here. `get_ordering()`
+   prevents the tool body from running: ENFORCEMENT is exact here. (Those line
+   numbers are pydantic-ai 2.31. Later releases, seen in 2.84.0, run
+   `wrap_tool_execute` around the whole execute stage, the siblings'
+   `before_tool_execute` included; `handler` is still the only path to the tool
+   body, and a raise from a sibling's before-hook is then recorded as this call's
+   outcome instead of preventing the authorization.) `get_ordering()`
    declares `position="innermost", wrapped_by=[AbstractCapability]`, and that
    `wrapped_by` edge names every sibling at once, so the sorter settles this
    capability LAST in the chain in every list order -- no other CAPABILITY's

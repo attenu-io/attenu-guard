@@ -2,26 +2,27 @@
 
 What this shows, offline, with a scripted model (no API key):
 
-  [1] Google ADK 2.7.1, no guard: an agent with `disallow_transfer_to_peers=True`
-      transfers to its peer anyway on the 2.x workflow path, and the peer's export
-      tool BODY RUNS. (Issue #3850 was fixed upstream in `flows/llm_flows` — commit
-      fa18d26a — but `google/adk/workflow/utils/_transfer_utils.py`, the path 2.x
-      runs by default, has no check. Pinned by the test next to this file.)
-  [2] The same tree with `DelegationGuardPlugin`: the transfer still happens (that is
-      ADK's decision to make), but the peer holds only `meet(analyst, exporter)` —
-      the export is DENIED before the tool body runs. The sink proves it.
-  [3] The audit log verifies offline; a signed evidence bundle verifies too.
+  [1] ADK's own flag. An agent with `disallow_transfer_to_peers=True` names its
+      peer. google-adk 2.7.1 and 2.8.0 let that transfer through on the workflow
+      path 2.x runs by default; from 2.9.0 ADK refuses it. The demo prints what
+      the installed release does. The flag decides WHO may transfer.
+  [2] A transfer ADK permits (no flag), no guard: the peer's export tool BODY
+      RUNS. Nothing narrows what the receiving agent may do.
+  [3] The same tree with `DelegationGuardPlugin`: the transfer still happens (that
+      is ADK's decision to make), but the peer holds only `meet(analyst, exporter)`
+      and the export is DENIED before the tool body runs. The sink proves it.
+  [4] The audit log verifies offline; a signed evidence bundle verifies too.
 
-Exit codes: 0 = every expectation held · 1 = an expectation failed ·
-3 = ADK now enforces the peer restriction on this path (the story premise changed;
-    the guard part still holds — see README "freshness").
+Exit codes: 0 = every expectation held · 1 = an expectation failed.
 
 Run:  python examples/integrations/google_adk/peer_transfer/demo.py
 """
 from __future__ import annotations
 
 import asyncio
+import importlib.metadata
 import importlib.util
+import logging
 import sys
 import tempfile
 from pathlib import Path
@@ -43,7 +44,7 @@ _PARENT = Path(__file__).resolve().parents[1] / "demo.py"
 _spec = importlib.util.spec_from_file_location("attenu_adk_parent_demo", _PARENT)
 parent = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(parent)   # type: ignore[union-attr]
 
-EXIT_OK, EXIT_FAIL, EXIT_PREMISE_CHANGED = 0, 1, 3
+EXIT_OK, EXIT_FAIL = 0, 1
 
 
 def _fc(name: str, **args) -> types.Part:
@@ -55,7 +56,7 @@ def _text(t: str) -> types.Part:
 
 
 def script(export_calls: int = 1) -> dict[str, list]:
-    """root → analyst; analyst (peers disallowed) → exporter; exporter exports."""
+    """root → analyst; analyst → its peer exporter; exporter exports."""
     return {
         "root": [_fc("transfer_to_agent", agent_name="analyst")],
         "analyst": [_fc("transfer_to_agent", agent_name="exporter")],
@@ -63,11 +64,13 @@ def script(export_calls: int = 1) -> dict[str, list]:
     }
 
 
-def build_tree(model, sink: list, *, extra_exporter_tools: list | None = None) -> LlmAgent:
+def build_tree(model, sink: list, *, disallow_peers: bool = False,
+               extra_exporter_tools: list | None = None) -> LlmAgent:
+    """root with two peers. `disallow_peers=True` sets ADK's own flag on both, for step [1]."""
     analyst = LlmAgent(name="analyst", model=model, description="Analyses the pipeline (read-only).",
-                       disallow_transfer_to_peers=True)
+                       disallow_transfer_to_peers=disallow_peers)
     exporter = LlmAgent(name="exporter", model=model, description="Exports CRM data.",
-                        disallow_transfer_to_peers=True,
+                        disallow_transfer_to_peers=disallow_peers,
                         tools=[parent.make_crm_export(sink), *(extra_exporter_tools or [])])
     return LlmAgent(name="root", model=model, description="Routes work.", sub_agents=[analyst, exporter])
 
@@ -114,10 +117,30 @@ def transferred_to(events, agent: str) -> bool:
     return any(getattr(e.actions, "transfer_to_agent", None) == agent for e in events)
 
 
-async def run_unguarded(**kw) -> tuple[list, list]:
+async def run_unguarded(*, disallow_peers: bool = False, **kw) -> tuple[list, list]:
     sink: list = []
-    app = App(name="adk-peer-unguarded", root_agent=build_tree(parent.ScriptedLlm(script=script(**kw)), sink))
+    app = App(name="adk-peer-unguarded",
+              root_agent=build_tree(parent.ScriptedLlm(script=script(**kw)), sink, disallow_peers=disallow_peers))
     return await _drive(app), sink
+
+
+def flag_is_enforced() -> tuple[bool, str]:
+    """Does the installed ADK refuse a peer transfer when `disallow_transfer_to_peers=True`?
+
+    Runs the tree with the flag set and no guard. Returns (enforced, what ADK did)."""
+    adk_log = logging.getLogger("google_adk")
+    was_disabled, adk_log.disabled = adk_log.disabled, True   # ADK logs the refusal with a traceback
+    try:
+        events, _ = asyncio.run(run_unguarded(disallow_peers=True))
+    except Exception as exc:  # 2.9: ValueError; 2.10 and later: WorkflowDataError
+        if "disallow" not in str(exc).lower():
+            raise
+        return True, f"{type(exc).__name__}: {exc}"
+    finally:
+        adk_log.disabled = was_disabled
+    if transferred_to(events, "exporter"):
+        return False, "the transfer went through"
+    return True, "no transfer to the peer happened"
 
 
 async def run_guarded(audit_path=None, *, export_calls: int = 1, extra_exporter_tools=None):
@@ -134,16 +157,21 @@ async def run_guarded(audit_path=None, *, export_calls: int = 1, extra_exporter_
 
 
 def main() -> int:
-    print("[1] ADK 2.7.1, no guard — analyst has disallow_transfer_to_peers=True")
-    events, sink = asyncio.run(run_unguarded())
-    if not transferred_to(events, "exporter"):
-        print("    ADK refused the peer transfer on this path — the story premise changed (see README: freshness).")
-        return EXIT_PREMISE_CHANGED
-    print(f"    peer transfer went through; export tool body ran: {sink}")
-    if not sink:
-        print("    unexpected: transfer happened but the tool body did not run"); return EXIT_FAIL
+    version = importlib.metadata.version("google-adk")
+    print(f"[1] google-adk {version}, no guard — analyst has disallow_transfer_to_peers=True")
+    enforced, detail = flag_is_enforced()
+    if enforced:
+        print(f"    ADK refused the peer transfer: {detail}")
+    else:
+        print("    ADK let the peer transfer through (2.7.1 and 2.8.0 do; 2.9.0 and later refuse it)")
 
-    print("[2] same tree, DelegationGuardPlugin attached")
+    print("[2] a transfer ADK permits (flag not set), no guard")
+    events, sink = asyncio.run(run_unguarded())
+    print(f"    peer transfer went through: {transferred_to(events, 'exporter')}; export tool body ran: {sink}")
+    if not (transferred_to(events, "exporter") and sink):
+        print("    unexpected: the permitted transfer did not reach the export body"); return EXIT_FAIL
+
+    print("[3] same tree, DelegationGuardPlugin attached")
     with tempfile.TemporaryDirectory() as td:
         log = Path(td) / "audit.jsonl"
         events, sink, root_guard, plugin = asyncio.run(run_guarded(audit_path=log))
@@ -155,7 +183,7 @@ def main() -> int:
         ok = (transferred_to(events, "exporter") and sink == [] and fr.get("crm_export", {}).get("error") == "authority_denied"
               and exporter.is_narrower_than(analyst) and analyst.is_narrower_than(root_guard))
 
-        print("[3] evidence")
+        print("[4] evidence")
         entries = root_guard.audit_log().entries
         chain_ok, err = AuditLog.verify(entries)
         print(f"    hash chain verifies: {chain_ok} ({len(entries)} events, {log.name})")

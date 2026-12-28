@@ -32,8 +32,8 @@ delegated only {crm.read}, 5k rows, egress `none`. `crm_query(rows=4200)` runs; 
 `crm_export` is **denied before its body executes** (proved by a side-effect list); `revoke()`
 takes the whole subtree dark; the hash-chained audit log verifies at the end.
 
-> **Note.** ADK's own `disallow_transfer_to_peers` is *not* enforced in code on 2.7.1's default
-> execution path — `google/adk/workflow/utils/_transfer_utils.py:26-92` routes transfers with no
-> `disallow_transfer_*` check at all (the only code check,
-> `base_llm_flow.py:1444-1461`, sits on the legacy flow and is not reached on the default path). This plugin attenuates the peer's authority anyway, because the guard
+> **Note.** ADK's own `disallow_transfer_to_peers` decides who may transfer. google-adk 2.7.1 and 2.8.0 do not
+> enforce it on the default execution path; 2.9.0 and later refuse a flagged peer transfer
+> ([peer_transfer/](peer_transfer/README.md) pins this per release). A transfer ADK permits still hands the
+> receiving agent its own full tool list. This plugin narrows that agent's authority, because the guard
 > chain follows the *runtime* hand-off rather than the static `sub_agents` tree.
