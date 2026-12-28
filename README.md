@@ -273,8 +273,8 @@ output pasted: [attenu.io/blog](https://attenu.io/blog/) ([feed](https://attenu.
 ## Standards
 
 The wire format reuses the OAuth/JOSE stack (JWT, RFC 9396 authorization_details,
-DPoP, Token Status List) and adds one piece: cryptographically-linked,
-subsumption-enforced, offline multi-hop attenuation. The libraries do not yet check
+DPoP, Token Status List) and adds a constraint vocabulary and cryptographically-linked,
+subsumption-enforced, offline multi-hop attenuation. The libraries do not check
 the DPoP proof or token status. See [`docs/STANDARDS-ALIGNMENT.md`](docs/STANDARDS-ALIGNMENT.md)
 and the Internet-Draft [draft-asor-wimse-agent-delegation-chain](https://datatracker.ietf.org/doc/draft-asor-wimse-agent-delegation-chain/) (published revision `-04`, an individual submission; source in [`docs/`](docs/draft-asor-wimse-agent-delegation-chain-04.md)).
 

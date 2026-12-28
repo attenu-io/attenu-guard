@@ -370,7 +370,7 @@ def aguarded_tool_hook(
     (`agno/tools/function.py:2396`), and there `next_func` is itself async
     (`:2378`). A sync hook returns that coroutine un-awaited. On agno 2.9 the
     tool then never runs and the model receives the repr of a coroutine object
-    as a *successful* result. Later releases (seen in 3.3.6) await it, so the
+    as a *successful* result. agno 3.3.6 awaits it, so the
     tool runs, but after the sync hook has returned: with `strict_single_hook`
     the outcome it records is `deferred`, never the body's real end. Conversely
     a sync tool never reaches this hook:

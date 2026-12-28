@@ -2,8 +2,8 @@
 
 *Companion to the Internet-Draft
 [draft-asor-wimse-agent-delegation-chain](https://datatracker.ietf.org/doc/draft-asor-wimse-agent-delegation-chain/),
-an individual submission (revision `-04`, posted 2026-12-07). This page lists what the draft reuses from
-existing standards, the one thing it adds, and what `attenu-guard` implements of it. Checked against the
+an individual submission (revision `-04`, dated 2026-12-07). This page lists what the draft reuses from
+existing standards, what it adds, and what `attenu-guard` implements of it. Checked against the
 `-04` text and attenu-guard 0.23.0 on 2026-12-28.*
 
 ## What attenu-guard implements
@@ -15,8 +15,9 @@ The TypeScript library (`attenu-guard` 0.17.0 on npm) verifies chains and mints 
 Neither library does the following:
 
 - **Holder binding (step 6 of the verification algorithm).** Under the `"02"` profile every token must
-  carry a well-formed `cnf` claim, and the Python library refuses to mint a token without one. Neither
-  library checks the proof of possession. A caller that needs a captured token to be refused has to
+  carry a `cnf` object. The Python library refuses to mint a token whose `cnf` has none of the members
+  `jkt`, `jwk` or `x5t#S256`; it does not validate the member's value. Neither library checks the proof
+  of possession. A caller that needs a captured token to be refused has to
   check the DPoP proof itself.
 - **Token status (step 7).** Neither library reads a Token Status List.
 - **Accounting for cumulative constraints.** Each library checks the cumulative constraints of the last
@@ -26,19 +27,20 @@ The draft's own Implementation Status section describes the same state in more d
 
 ## What the draft reuses
 
-| Layer | Reused as it is | Standard |
+| Layer | Reused | Standard |
 |---|---|---|
 | Token container | A JWT signed with JWS; header and payload serialized with JCS | RFC 7519, RFC 7515, RFC 8785 |
 | Access-token profile | The `application/at+jwt` type and the claims it requires: `iss`, `exp`, `aud`, `sub`, `client_id`, `iat`, `jti` | RFC 9068 |
-| Authority | The `authorization_details` claim | RFC 9396 (Rich Authorization Requests) |
+| Authority | The `authorization_details` claim, with a detail type the draft defines | RFC 9396 (Rich Authorization Requests) |
 | Holder binding | A `cnf` claim carrying the JWK thumbprint of the holder's key, proven per request with DPoP. A profile for mTLS-bound tokens is left to a later revision | RFC 7800, RFC 9449 |
 | Revocation | Short lifetimes first. A token may carry a Token Status List reference. An online revocation endpoint may be offered in addition | draft-ietf-oauth-status-list, RFC 7009 |
 | Signatures | Ed25519 required; ES256 and ML-DSA optional; fully-specified algorithm names | RFC 8032, RFC 8037, RFC 9864, RFC 9964 |
 
 ## What the draft adds
 
-One thing: a chain of tokens in which each child commits to its parent's exact bytes (`par_hash`), and an
-offline verification algorithm over that chain. The algorithm enforces monotonic attenuation (a child's
+Two things. First, an authorization detail type, `agent_delegation`, with a constraint vocabulary and
+subsumption rules. Second, a chain of tokens in which each child commits to its parent's exact bytes
+(`par_hash`), with an offline verification algorithm over that chain. The algorithm enforces monotonic attenuation (a child's
 authority is within its parent's), bounded depth, monotonic expiry, and principal invariance (every hop
 acts under the same principal).
 

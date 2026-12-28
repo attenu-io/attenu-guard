@@ -39,7 +39,7 @@ HOOK POINTS USED
    `toolset.call_tool` (`pydantic_ai/tool_manager.py:1009`). Raising from
    `wrap_tool_execute` (or simply never calling `handler`) therefore provably
    prevents the tool body from running: ENFORCEMENT is exact here. (Those line
-   numbers are pydantic-ai 2.31. Later releases, seen in 2.84.0, run
+   numbers are pydantic-ai 2.31. pydantic-ai 2.84.0 runs
    `wrap_tool_execute` around the whole execute stage, the siblings'
    `before_tool_execute` included; `handler` is still the only path to the tool
    body, and a raise from a sibling's before-hook is then recorded as this call's

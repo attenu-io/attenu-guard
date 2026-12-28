@@ -10,7 +10,7 @@ ADK has a flag for *who may transfer*: `disallow_transfer_to_peers`. Issue
 [`fa18d26a`](https://github.com/google/adk-python/commit/fa18d26a) covered the `flows/llm_flows` path in 2.7.1. On
 the workflow path that 2.x runs by default, google-adk 2.7.1 and 2.8.0 still let a flagged peer transfer through.
 From 2.9.0 that path refuses it too: `Cannot transfer from 'analyst' to peer agent 'exporter':
-disallow_transfer_to_peers is set.` That is real enforcement, and the right place for it.
+disallow_transfer_to_peers is set.`
 
 ## What this recipe shows
 
