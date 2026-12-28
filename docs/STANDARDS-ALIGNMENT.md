@@ -3,7 +3,7 @@
 *Companion to the Internet-Draft
 [draft-asor-wimse-agent-delegation-chain](https://datatracker.ietf.org/doc/draft-asor-wimse-agent-delegation-chain/),
 an individual submission (revision `-04`, dated 2026-12-07). This page lists what the draft reuses from
-existing standards, what it adds, and what `attenu-guard` implements of it. Checked against the
+existing standards, what it defines, and what `attenu-guard` implements of it. Checked against the
 `-04` text and attenu-guard 0.23.0 on 2026-12-28.*
 
 ## What attenu-guard implements
@@ -14,11 +14,11 @@ The TypeScript library (`attenu-guard` 0.17.0 on npm) verifies chains and mints 
 
 Neither library does the following:
 
-- **Holder binding (step 6 of the verification algorithm).** Under the `"02"` profile every token must
-  carry a `cnf` object. The Python library refuses to mint a token whose `cnf` has none of the members
-  `jkt`, `jwk` or `x5t#S256`; it does not validate the member's value. Neither library checks the proof
-  of possession. A caller that needs a captured token to be refused has to
-  check the DPoP proof itself.
+- **Holder binding (step 6 of the verification algorithm).** Neither library checks the proof of
+  possession. Under the `"02"` profile every token must carry a `cnf` object, and the Python library
+  refuses to mint a token whose `cnf` has none of the members `jkt`, `jwk` or `x5t#S256`; it does not
+  validate the member's value. A caller that needs a captured token to be refused has to check the
+  DPoP proof itself.
 - **Token status (step 7).** Neither library reads a Token Status List.
 - **Accounting for cumulative constraints.** Each library checks the cumulative constraints of the last
   token against totals the caller supplies. It keeps no totals itself.
@@ -36,13 +36,14 @@ The draft's own Implementation Status section describes the same state in more d
 | Revocation | Short lifetimes first. A token may carry a Token Status List reference. An online revocation endpoint may be offered in addition | draft-ietf-oauth-status-list, RFC 7009 |
 | Signatures | Ed25519 required; ES256 and ML-DSA optional; fully-specified algorithm names | RFC 8032, RFC 8037, RFC 9864, RFC 9964 |
 
-## What the draft adds
+## What the draft defines
 
-Two things. First, an authorization detail type, `agent_delegation`, with a constraint vocabulary and
-subsumption rules. Second, a chain of tokens in which each child commits to its parent's exact bytes
-(`par_hash`), with an offline verification algorithm over that chain. The algorithm enforces monotonic attenuation (a child's
-authority is within its parent's), bounded depth, monotonic expiry, and principal invariance (every hop
-acts under the same principal).
+The draft defines an authorization detail type, `agent_delegation`, with a constraint vocabulary and
+subsumption rules. It links tokens into a chain: each child commits to its parent's exact bytes
+(`par_hash`), `del_depth` and `del_max_depth` bound the chain's length, and every token names the same
+principal in `sub`. An offline algorithm verifies the chain. It enforces monotonic attenuation (a
+child's authority is within its parent's), bounded depth, monotonic expiry and principal invariance.
+The draft also names the verification outcomes and requests a registry of constraint types.
 
 OAuth 2.0 Token Exchange (RFC 8693) records prior actors in a nested `act` claim but does not enforce
 anything across them. Its Section 4.1 says: "Prior actors identified by any nested "act" claims are
