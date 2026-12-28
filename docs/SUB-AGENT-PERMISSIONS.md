@@ -1,8 +1,8 @@
-# Does a sub-agent inherit its parent's permissions?
+# How to limit a sub-agent to its parent's permissions
 
-*Updated 2026-09-22. Every framework claim below is verified against released code and pinned by a test in this repository that fails the day the behaviour changes — see [`INTEGRATIONS.md`](INTEGRATIONS.md).*
+*Updated 2026-09-22; summary and links revised 2026-12-28. Every framework claim below is verified against released code and pinned by a test in this repository that fails the day the behaviour changes (see [`INTEGRATIONS.md`](INTEGRATIONS.md)), except the two Claude Code claims in the summary: the tool cap comes from one live run on 2026-09-02, the permission mode from Claude Code's documentation. Runs for five of the six (all but AutoGen), with output and links to the scripts: [Does a sub-agent inherit its parent's permissions? Five frameworks, five answers](https://attenu.io/blog/sub-agent-permissions-five-frameworks/).*
 
-**Short answer: in the agent frameworks we audited, no.** A sub-agent gets whatever list the developer (or the model) hands it. None of the five frameworks below narrows the sub-agent's permissions from the parent's (deepagents copies them when the child declares none, and replaces them when it does), none carries a ceiling down the chain, and none writes a record of what was denied. `attenu-guard` adds exactly that: at every handoff the child's authority is computed as the *meet* of what the parent holds and what the task asks for, enforced in your process on every tool call, and logged in a hash-chained audit trail you verify offline.
+**Short answer: mostly you have to do it yourself.** In OpenAI Agents SDK, deepagents, Google ADK, CrewAI and AutoGen, the child's list is not checked against the parent's. Claude Code 2.1.258 caps a sub-agent's tools at the parent's, but its permission mode can be looser. `attenu-guard` computes the child's authority at every handoff as the *meet* of what the parent holds and what the task asks for. It checks every tool call against it in your process and logs each decision in a hash-chained audit trail you verify offline.
 
 ## What happens at a handoff today, framework by framework
 
@@ -13,7 +13,7 @@
 | Google ADK 2.7.1 | By default an agent may transfer to its parent, siblings or children — a lateral transfer, not a narrowing. `disallow_transfer_to_peers` was not enforced on the 2.x workflow path in 2.7.1 and 2.8.0 ([adk-python #3850](https://github.com/google/adk-python/issues/3850)); 2.9.0 and later refuse a flagged peer transfer. The flag decides who may transfer, not what the receiving agent may do. | *"by default, an agent can transfer to its parent, siblings, or children"* |
 | CrewAI 1.15 | A delegated coworker runs with its **own full tool list**; the tool-hook dispatcher swallows exceptions and runs the tool unless you raise its one blessed exception (fail-open). | Feature request *"Allow delegation to specific agents only"* ([crewAI #2917](https://github.com/crewAIInc/crewAI/issues/2917)) closed as not planned |
 | AutoGen 0.7 | `Handoff` carries target, description and message only; the receiver offers the model its own full tool list. | — |
-| Claude Code (hooks) | Narrows subagents natively through `PreToolUse`; what is missing is the *record* — see [the Claude Code recipe](../examples/integrations/claude_code/hooks_receipt/README.md). | Reported gaps: *"Sub-agents bypass permission deny rules"* ([claude-code #25000](https://github.com/anthropics/claude-code/issues/25000)) |
+| Claude Code 2.1.258 | Caps a sub-agent's tools at the parent's pool (one live run, 2026-09-02); its permission mode can be looser. What is missing is the *record* — see [the Claude Code recipe](../examples/integrations/claude_code/hooks_receipt/README.md), a `PreToolUse` hook. | Reported gaps: *"Sub-agents bypass permission deny rules"* ([claude-code #25000](https://github.com/anthropics/claude-code/issues/25000)) |
 
 Two identity systems make the same choice from the other direction: Microsoft Entra's parent→child construct has two settings, *all allowed* or *none*, and MCP's scope flow is accumulation-biased (step-up unions). Neither can express *child ⊆ parent*.
 
@@ -21,7 +21,7 @@ Two identity systems make the same choice from the other direction: Microsoft En
 
 Every framework lets you hand a child a list. That solves the easy case — the developer remembers to write a narrower list — and fails the three that matter:
 
-1. **Replace, not intersect.** If the child's list *replaces* the parent's, a sub-agent can hold `mail.send` while its parent never did. Nothing checks the relation between the two lists.
+1. **Replace, not intersect.** If the child's list *replaces* the parent's, a sub-agent can hold `mail.send` while its parent never did. In those five frameworks nothing checks the relation between the two lists.
 2. **Nothing survives the next hop.** A list is a snapshot at one handoff. At depth three, the grandchild's list has no relation to the root's, and there is no ceiling on depth, fan-out or aggregate spend.
 3. **Over-constraint is as real as over-reach.** The opposite failure — a delegated agent that inherits every *deny* and cannot do its job — shows up in the same issue trackers ([opencode #26700](https://github.com/anomalyco/opencode/issues/26700)). The hard part is computing the subset *correctly*, not just denying more. An early rule of ours blocked 82.6% of a real workload for exactly that reason; the corrected rule (a parent holds what its delegation subtree needs) brought the benign-block rate to 0 across 3,970 calls in shadow mode.
 
