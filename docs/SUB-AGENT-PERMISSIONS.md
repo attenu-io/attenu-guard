@@ -1,8 +1,8 @@
-# Does a sub-agent inherit its parent's permissions?
+# How to limit a sub-agent to its parent's permissions
 
-*Updated 2026-09-22. Every framework claim below is verified against released code and pinned by a test in this repository that fails the day the behaviour changes — see [`INTEGRATIONS.md`](INTEGRATIONS.md).*
+*Updated 2026-09-22; summary and links revised 2026-12-28. Every framework claim below is verified against released code and pinned by a test in this repository that fails the day the behaviour changes — see [`INTEGRATIONS.md`](INTEGRATIONS.md). The runs behind the table, with commands and output: [Does a sub-agent inherit its parent's permissions? Five frameworks, five answers](https://attenu.io/blog/sub-agent-permissions-five-frameworks/).*
 
-**Short answer: in the agent frameworks we audited, no.** A sub-agent gets whatever list the developer (or the model) hands it. None of the five frameworks below narrows the sub-agent's permissions from the parent's (deepagents copies them when the child declares none, and replaces them when it does), none carries a ceiling down the chain, and none writes a record of what was denied. `attenu-guard` adds exactly that: at every handoff the child's authority is computed as the *meet* of what the parent holds and what the task asks for, enforced in your process on every tool call, and logged in a hash-chained audit trail you verify offline.
+**Short answer: most agent frameworks do not do it for you.** In five of the six below (OpenAI Agents SDK, deepagents, Google ADK, CrewAI, AutoGen) a sub-agent gets whatever list the developer (or the model) hands it. None of the five narrows the sub-agent's permissions from the parent's (deepagents copies them when the child declares none, and replaces them when it does), none carries a ceiling down the chain, and none writes a record of what was denied. Claude Code is the exception on tools: on 2.1.258, tested live, a sub-agent's tool pool is capped at its parent's. `attenu-guard` adds the missing part: at every handoff the child's authority is computed as the *meet* of what the parent holds and what the task asks for, enforced in your process on every tool call, and logged in a hash-chained audit trail you verify offline.
 
 ## What happens at a handoff today, framework by framework
 
