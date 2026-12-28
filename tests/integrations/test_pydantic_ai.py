@@ -895,9 +895,20 @@ def test_a_capability_positioned_outer_that_raises_leaves_no_pending_leak():
     # test is checking.
     _run(agent.run("go", deps=dg_pai.GuardedDeps(guard=root, app=None)))
 
-    # no allow, no outcome -- authorization never ran at all for the aborted dispatch
-    assert [e for e in root.audit_log().entries if e["event"] in ("allow", "outcome")] == []
+    # The tool body never runs, on every pydantic-ai release.
     assert sink == {}
+    recorded = [e for e in root.audit_log().entries if e["event"] in ("allow", "outcome")]
+    if recorded:
+        # Newer pydantic-ai (seen in 2.84.0) runs `wrap_tool_execute` around the whole execute
+        # stage, sibling `before_tool_execute` hooks included. DelegationGuard then authorizes
+        # first and the sibling's raise comes back through `handler`: one allow, closed by one
+        # outcome with the same call_id that records the raise. Nothing is left pending.
+        allow, outcome = recorded
+        assert (allow["event"], outcome["event"]) == ("allow", "outcome")
+        assert outcome["call_id"] == allow["call_id"]
+        assert outcome["body_state"] == "raised" and outcome["error_code"] == "ModelRetry"
+    # else: pydantic-ai 2.31 runs sibling before-hooks first, so authorization never ran at all
+    # for the aborted dispatch -- no allow, no outcome.
 
 
 def test_snapshot_freeze_never_shares_a_mutable_container_on_deepcopy_failure():

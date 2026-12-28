@@ -143,6 +143,10 @@ def test_semantic_policy_result_carries_no_verifiable_record():
     from omnigent.policies.types import PolicyResult
 
     fields = {f.name for f in dataclasses.fields(PolicyResult)}
+    # `deciding_policy_workspace_id` (seen in omnigent 0.26 and 0.27) names the workspace that
+    # owns the deciding policy, for logs. It is an identifier, not a signature or a hash, so the
+    # claim stands with it. Any other new field stops the test until it is read.
+    fields.discard("deciding_policy_workspace_id")
     assert fields == {"action", "reason", "set_labels", "deciding_policies", "data", "state_updates"}, (
         f"PREMISE CHANGED: PolicyResult's fields are now {sorted(fields)} in omnigent "
         f"{importlib.metadata.version('omnigent')} — re-check the evidence claim before publishing. "

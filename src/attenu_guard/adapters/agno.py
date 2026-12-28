@@ -223,6 +223,10 @@ _ADAPTER_INFO = {
 def _is_deferred_result(result: Any) -> bool:
     if inspect.isgenerator(result) or inspect.isasyncgen(result):
         return True
+    # A sync hook on an async tool is handed the tool's coroutine: the body has not run yet,
+    # and whether it ever runs is the framework's business (agno 2.9 drops it, 3.3.6 awaits it).
+    if inspect.iscoroutine(result):
+        return True
     if isinstance(result, (asyncio.Future, concurrent.futures.Future)):
         return True
     return False
@@ -364,9 +368,12 @@ def aguarded_tool_hook(
     Required — not optional — for async tools: Agno only reaches
     `aexecute` when the *entrypoint* is a coroutine function
     (`agno/tools/function.py:2396`), and there `next_func` is itself async
-    (`:2378`). A sync hook would return that coroutine un-awaited, so the tool
-    would never run and the model would receive the repr of a coroutine object
-    as a *successful* result. Conversely a sync tool never reaches this hook:
+    (`:2378`). A sync hook returns that coroutine un-awaited. On agno 2.9 the
+    tool then never runs and the model receives the repr of a coroutine object
+    as a *successful* result. agno 3.3.6 awaits it, so the
+    tool runs, but after the sync hook has returned: with `strict_single_hook`
+    the outcome it records is `deferred`, never the body's real end. Conversely
+    a sync tool never reaches this hook:
     async hooks are dropped from the sync chain with only a warning
     (`agno/tools/function.py:2081`). Match the flavour to the tool.
 

@@ -23,7 +23,9 @@ over the run *input* (`agno/guardrails/base.py:11`) and never see a tool call.
 
 **Match the hook flavour to the callee.** Agno drops async hooks from the sync chain with only
 a warning (`agno/tools/function.py:2081`) — an async-only gate *fails open* on `run()` — while
-a sync hook on an async callee returns its coroutine un-awaited. Use the sync hooks for sync
+a sync hook on an async callee returns its coroutine un-awaited (agno 2.9 then never runs the
+tool; agno 3.3.6 runs it after the hook has returned, so the hook cannot
+record how it ended). Use the sync hooks for sync
 tools (they work under `run` and `arun`), and `aguarded_tool_hook` / `adelegation_tool_hook`
 for `async def` tools and for any Team driven by `arun`. All four are tested.
 

@@ -115,7 +115,15 @@ def test_compat_interceptors_are_run_before_the_transport():
     transport — the property that lets the adapter write the chain onto the outgoing message."""
     from a2a.client.base_client import BaseClient
 
+    # a2a-sdk 1.1 has the interceptor loop in `_execute_with_interceptors`; later releases
+    # (seen in 1.4.1) wrap that method in client plugins and move the loop, unchanged, to
+    # `_call_through_interceptors`. Read whichever holds it.
     source = inspect.getsource(BaseClient._execute_with_interceptors)
+    inner = getattr(BaseClient, "_call_through_interceptors", None)
+    if inner is not None:
+        assert "_call_through_interceptors" in source, (
+            "PREMISE CHANGED: _execute_with_interceptors no longer reaches the interceptor loop")
+        source = inspect.getsource(inner)
     assert "_intercept_before" in source and "transport_call(before_args.input" in source
 
 

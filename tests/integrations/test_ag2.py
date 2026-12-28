@@ -19,7 +19,10 @@ import pytest
 pytest.importorskip("ag2")
 
 from ag2 import Agent, MemoryStream, tool  # noqa: E402
-from ag2.agent import TaskConfig  # noqa: E402
+try:
+    from ag2.agent import TaskConfig  # noqa: E402
+except ImportError:  # later ag2 (seen in 1.4.4) has no `tasks=TaskConfig(...)` auto-spawned subtask
+    TaskConfig = None
 from ag2.events import ToolCallEvent, ToolErrorEvent, ToolResultEvent  # noqa: E402
 from ag2.testing import TestConfig  # noqa: E402
 from ag2.tools.final.function_tool import _wrap_middleware  # noqa: E402
@@ -554,6 +557,7 @@ def test_guarded_agent_puts_the_guard_first():
 # --------------------------------------------------------------------------
 
 
+@pytest.mark.skipif(TaskConfig is None, reason="this ag2 has no tasks=TaskConfig(...) auto-spawned subtask")
 def test_agent_middleware_does_not_reach_an_auto_spawned_subtask():
     """The gap `guarded_tools()` exists to close.
 
@@ -588,6 +592,7 @@ def test_agent_middleware_does_not_reach_an_auto_spawned_subtask():
     assert effects.crm_export == 1
 
 
+@pytest.mark.skipif(TaskConfig is None, reason="this ag2 has no tasks=TaskConfig(...) auto-spawned subtask")
 def test_guarded_tools_gates_an_auto_spawned_subtask():
     """Per-tool middleware travels with the deep-copied tool object into the child
     (`ag2/tools/final/function_tool.py:110-111`), so the same policy applies there."""
