@@ -33,7 +33,7 @@ The draft's own Implementation Status section describes the same state in more d
 | Access-token profile | The `application/at+jwt` type and the claims it requires: `iss`, `exp`, `aud`, `sub`, `client_id`, `iat`, `jti` | RFC 9068 |
 | Authority | The `authorization_details` claim, with a detail type the draft defines | RFC 9396 (Rich Authorization Requests) |
 | Holder binding | A `cnf` claim carrying the JWK thumbprint of the holder's key, proven per request with DPoP. A profile for mTLS-bound tokens is left to a later revision | RFC 7800, RFC 9449 |
-| Revocation | Short lifetimes first. A token may carry a Token Status List reference. An online revocation endpoint may be offered in addition | draft-ietf-oauth-status-list, RFC 7009 |
+| Revocation | Short lifetimes first. A token may carry a Token Status List reference. An online revocation endpoint may be offered in addition | RFC 10100 (Token Status List; the `-04` cites it as draft-ietf-oauth-status-list), RFC 7009 |
 | Signatures | Ed25519 required; ES256 and ML-DSA optional; fully-specified algorithm names | RFC 8032, RFC 8037, RFC 9864, RFC 9964 |
 
 ## What the draft defines
