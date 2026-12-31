@@ -14,8 +14,8 @@ disallow_transfer_to_peers is set.`
 
 ## The flag, release by release
 
-[`flag_probe.py`](flag_probe.py) runs Google ADK alone, without attenu-guard: an `analyst` with
-`disallow_transfer_to_peers=True` names its peer `exporter`, and the exporter calls its export tool. Run on
+[`flag_probe.py`](flag_probe.py) runs Google ADK alone, without attenu-guard: both peers have
+`disallow_transfer_to_peers=True`, the `analyst` names its peer `exporter`, and the exporter calls its export tool. Run on
 2026-12-31 with Python 3.12, one clean environment per release:
 
 | google-adk | A flagged peer transfer | The error |
