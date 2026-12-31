@@ -12,6 +12,26 @@ the workflow path that 2.x runs by default, google-adk 2.7.1 and 2.8.0 still let
 From 2.9.0 that path refuses it too: `Cannot transfer from 'analyst' to peer agent 'exporter':
 disallow_transfer_to_peers is set.`
 
+## The flag, release by release
+
+[`flag_probe.py`](flag_probe.py) runs Google ADK alone, without attenu-guard: both peers have
+`disallow_transfer_to_peers=True`, the `analyst` names its peer `exporter`, and the exporter calls its export tool. Run on
+2026-12-31 with Python 3.12, one clean environment per release:
+
+| google-adk | A flagged peer transfer | The error |
+|---|---|---|
+| 1.34.3, 1.35.2, 1.36.0, 1.36.2, 1.37.0, 1.38.0, 1.39.0 | goes through, the export runs | none |
+| 1.39.1, 1.40.0 | refused | `ValueError: Transfer to sibling agent exporter is disallowed.` |
+| 2.0.0, 2.1.0, 2.2.0, 2.3.0, 2.4.0, 2.5.0, 2.6.0, 2.6.1, 2.6.2, 2.6.3, 2.7.0, 2.7.1, 2.8.0 | goes through, the export runs | none |
+| 2.9.0, 2.9.1, 2.9.2 | refused | `ValueError: Cannot transfer from 'analyst' to peer agent 'exporter': disallow_transfer_to_peers is set.` |
+| 2.10.0, 2.11.0, 2.12.0, 2.13.0, 2.14.0, 2.14.1, 2.15.0, 2.15.1, 2.16.0, 2.16.1, 2.17.0, 2.17.1 | refused | `WorkflowDataError`, same text |
+
+With the flag not set, the same script transfers and exports on every release in the table, so the refusals come
+from the flag. If you rely on it, use 1.39.1 or later on 1.x, and 2.9.0 or later on 2.x.
+
+The flag says who may hand work to whom. It does not say how much authority goes with the work: an exporter reached
+through a read-only analyst still has every tool its developer gave it. The rest of this page is about that.
+
 ## What this recipe shows
 
 1. **The flag, on your release.** The demo runs a flagged peer transfer with no guard and prints what the
@@ -48,6 +68,7 @@ the call does not proceed; a missing plugin makes `require_guard` refuse to run 
 
 | Claim | Pinned to | Test |
 |---|---|---|
+| The release table | `flag_probe.py`, run once per listed release on 2026-12-31 | none; run the script |
 | A flagged peer transfer goes through on 2.7.1 and 2.8.0 and is refused from 2.9.0 | run on 2.7.1, 2.8.0, 2.9.0, 2.9.1, 2.10.0, 2.11.0, 2.12.0 and 2.17.1 on 2026-12-28 | `test_semantic_flag_enforcement_matches_the_recorded_version` |
 | A transfer ADK permits runs the peer's export body | this recipe, no flag set | `test_semantic_a_permitted_peer_transfer_runs_the_peers_tool` |
 | Export denied before the body runs (side-effect oracle) | this recipe | `test_side_effect_oracle_denied_export_left_no_trace` |
